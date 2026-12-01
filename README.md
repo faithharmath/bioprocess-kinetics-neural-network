@@ -59,13 +59,13 @@ At the end of `main.py`, seven functions in `src/plotting.py` read the CSV files
 
 To keep the initial search practical, an 80/20 train-test split was used instead of full cross-validation (`tables/hyperparameter_search.csv`). This made it possible to test **2,016 hyperparameter combinations** in 53 minutes across 17 CPU cores.
 
-The 2,016 combinations were split across five hyperparameters (`7 × 4 × 6 × 4 × 3`) based on how much each one was expected to affect accuracy:
+The 2,016 combinations were split across five hyperparameters ( 7 × 4 × 6 × 4 × 3 ) based on how much each one was expected to affect accuracy:
 
-- **`hidden_layers` (7 levels):** `[(16, 16), (32, 16), (32, 32), (64, 32), (64, 64), (32, 32, 16), (128, 64, 32)]`. With 7 inputs and 3 outputs, this covers small two-layer networks up to deeper three-layer networks to see if extra layers or neurons help capture complex kinetic interactions.
-- **`activation` (4 levels):** `["relu", "leakyrelu", "tanh", "sigmoid"]`. Includes both piecewise-linear and smooth S-shaped activations to see which works best for continuous biochemical rates.
-- **`learning_rate` (6 levels):** `[0.001, 0.002, 0.003, 0.004, 0.005, 0.006]`. Given a finer grid because learning rate has a large impact on how fast and how well `AdamW` converges.
-- **`batch_size` (4 levels):** `[32, 64, 96, 128]`. Covers smaller batches with more frequent weight updates (`32`) up to larger, smoother batches (`128`).
-- **`weight_decay` (3 levels):** `[0.0, 1e-5, 1e-4]`. Given fewer levels because 25,600 samples is large relative to these small networks, so heavy overfitting was unlikely.
+- **`hidden_layers` (7 levels):** [(16, 16), (32, 16), (32, 32), (64, 32), (64, 64), (32, 32, 16), (128, 64, 32)]. With 7 inputs and 3 outputs, this covers small two-layer networks up to deeper three-layer networks to see if extra layers or neurons help capture complex kinetic interactions.
+- **`activation` (4 levels):** ["relu", "leakyrelu", "tanh", "sigmoid"]. Includes both piecewise-linear and smooth S-shaped activations to see which works best for continuous biochemical rates.
+- **`learning_rate` (6 levels):** [0.001, 0.002, 0.003, 0.004, 0.005, 0.006]. Given a finer grid because learning rate has a large impact on how fast and how well AdamW converges. Previous iterations on this dataset showed 10^-3 as the most promising range.
+- **`batch_size` (4 levels):** [32, 64, 96, 128]. Covers smaller batches with more frequent weight updates (32) up to larger, smoother batches (128).
+- **`weight_decay` (3 levels):** [0.0, 1e-5, 1e-4]. Given fewer levels because 25,600 samples is large relative to these small networks, so heavy overfitting was unlikely.
 
 Every model was trained for **200 epochs**. Earlier test runs showed that 150 epochs was slightly too short for all folds to finish improving, while 200 epochs gave every fold enough time to level off cleanly without wasting runtime.
 
@@ -112,13 +112,11 @@ The 2×2 loss plot (`figures/cv_loss_curves.png`) shows that training finished c
 Starting from the optimal model as a baseline, each hyperparameter was changed one at a time while keeping the others fixed, evaluated with 3-fold cross-validation (`tables/sensitivity_analysis.csv`, `figures/sensitivity_combined.png`):
 
 ![Combined Sensitivity Analysis](figures/sensitivity_combined.png)
-
-- **Hidden Layers (`hidden_layers`):** Comparing two simpler networks (`(16,)`, `(16, 16)`), the optimal `(32, 16)`, and two larger networks (`(32, 32)`, `(64, 32)`) shows a clear jump in accuracy when going from one hidden layer to two. The single-layer `(16,)` model underfits (`0.4072 ± 0.0044`), while `(16, 16)` (`0.3775 ± 0.0036`) and `(32, 16)` (`0.3775 ± 0.0034`) tie for the lowest error. Making the network larger (`(32, 32)` at `0.3777` and `(64, 32)` at `0.3790`) slightly increases error, showing that two small layers are enough for this dataset.
-- **Activation Function (`activation`):** `sigmoid` (`0.3775 ± 0.0034`) performed better than `relu` (`0.3796 ± 0.0030`), `leakyrelu` (`0.3796 ± 0.0039`), and `tanh` (`0.3818 ± 0.0045`), confirming that smooth, bounded activations fit these kinetic trends best.
-- **Learning Rate (`learning_rate`):** Testing `0.0003, 0.001, 0.003, 0.009, 0.03` creates a clear U-shaped curve. At `0.0003`, the network learns too slowly to finish converging in 200 epochs (`0.3870 ± 0.0043`). Error hits its minimum at `0.003` (`0.3775 ± 0.0034`) and `0.009` (`0.3776 ± 0.0040`), then climbs again at `0.03` (`0.3827 ± 0.0046`) because the step size is too large.
-- **Batch Size (`batch_size`):** Testing `8, 16, 32, 64, 128` shows that error barely changes between `8` and `64` (`0.3771`–`0.3775`), with all differences well inside the fold-to-fold standard deviation (`~0.0034`). At `128`, error rises slightly (`0.3783 ± 0.0040`) with more variance across folds. Using `32` gives the same accuracy as `8` or `16` while running much faster.
-- **Weight Decay (`weight_decay`):** Testing `0.0` against four higher values (`1e-5, 1e-4, 1e-3, 1e-2`) shows almost no change from `0.0` (`0.3775`) up to `1e-3` (`0.3778`), followed by a clear jump in error at `1e-2` (`0.3829 ± 0.0036`) from over-regularizing the weights. Since `(32, 16)` is already small relative to the dataset size, extra weight decay is not needed.
-
+- **Hidden Layers (`hidden_layers`):** Comparing two simpler networks ((16,), (16, 16)), the optimal (32, 16), and two larger networks ((32, 32), (64, 32)) shows a clear jump in accuracy when going from one hidden layer to two. The single-layer (16,) model underfits (0.4072 ± 0.0044), while (16, 16) (0.3775 ± 0.0036) and (32, 16) (0.3775 ± 0.0034) tie for the lowest error. Making the network larger ((32, 32) at 0.3777 and (64, 32) at 0.3790) slightly increases error, showing that two small layers are enough for this dataset.
+- **Activation Function (`activation`):** sigmoid (0.3775 ± 0.0034) performed better than relu (0.3796 ± 0.0030), leakyrelu (0.3796 ± 0.0039), and tanh (0.3818 ± 0.0045), confirming that smooth, bounded activations fit these kinetic trends best.
+- **Learning Rate (`learning_rate`):** Testing 0.0003, 0.001, 0.003, 0.009, 0.03 creates a clear U-shaped curve. At 0.0003, the network learns too slowly to finish converging in 200 epochs (0.3870 ± 0.0043). Error hits its minimum at 0.003 (0.3775 ± 0.0034) and 0.009 (0.3776 ± 0.0040), then climbs again at 0.03 (0.3827 ± 0.0046) because the step size is too large.
+- **Batch Size (`batch_size`):** Testing 8, 16, 32, 64, 128 shows that error barely changes between 8 and 64 (0.3771–0.3775), with all differences well inside the fold-to-fold standard deviation (~0.0034). At 128, error rises slightly (0.3783 ± 0.0040) with more variance across folds. Using 32 gives the same accuracy as 8 or 16 while running much faster.
+- **Weight Decay (`weight_decay`):** Testing 0.0 against four higher values (1e-5, 1e-4, 1e-3, 1e-2) shows almost no change from 0.0 (0.3775) up to 1e-3 (0.3778), followed by a clear jump in error at 1e-2 (0.3829 ± 0.0036) from over-regularizing the weights. Since (32, 16) is already small relative to the dataset size, extra weight decay is not needed.
 ### Next Steps with More Computational Power
 
 The sensitivity plots suggest that this standard neural network is already close to the accuracy limit for a fixed learning rate and single multi-output setup. With more compute time, it would be more useful to try a few targeted improvements rather than an even finer grid search:
